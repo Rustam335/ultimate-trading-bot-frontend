@@ -1,0 +1,18 @@
+export const C = {
+  bg: '#050911',
+  card: '#0A1020',
+  card2: '#0E1628',
+  border: '#141E35',
+  cyan: '#00E5FF',
+  gold: '#FFD600',
+  violet: '#BF5FFF',
+  green: '#00FF9F',
+  red: '#FF3D5A',
+  orange: '#FF8C00',
+  pink: '#FF2D78',
+  blue: '#2979FF',
+  teal: '#1DE9B6',
+  text: '#C8D6F0',
+  muted: '#3A4F70',
+  muted2: '#5A6F90',
+} as const;

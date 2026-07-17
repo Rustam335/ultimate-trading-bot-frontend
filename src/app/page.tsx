@@ -1,65 +1,149 @@
-import Image from "next/image";
+import { PageHeader } from '@/components/PageHeader';
+import { KpiCard } from '@/components/KpiCard';
+import { EngineError } from '@/components/EngineError';
+import { LiveSignalStream } from '@/components/LiveSignalStream';
+import { engine, type Signal, type Strategy } from '@/lib/engine';
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+function avg(values: number[]): number {
+  if (values.length === 0) return 0;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+function fmtPct(v: number) {
+  return `${(v * 100).toFixed(0)}%`;
+}
+
+export default async function DashboardPage() {
+  let strategies: Strategy[];
+  let signals: Signal[];
+  try {
+    [strategies, signals] = await Promise.all([
+      engine.listStrategies(),
+      engine.listSignals({ limit: 10 }),
+    ]);
+  } catch (e) {
+    return (
+      <div className="flex flex-col">
+        <PageHeader
+          eyebrow="OVERVIEW"
+          title="Dashboard"
+          description="Real-time signals, open positions, dan kesehatan strategi."
+          accent="var(--cyan)"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+        <EngineError message={(e as Error).message} />
+      </div>
+    );
+  }
+
+  const buys = signals.filter((s) => s.signal === 'BUY').length;
+  const sells = signals.filter((s) => s.signal === 'SELL').length;
+  const holds = signals.filter((s) => s.signal === 'HOLD').length;
+  const avgConfidence = avg(signals.map((s) => Number.parseFloat(s.confidence)));
+
+  return (
+    <div className="flex flex-col">
+      <PageHeader
+        eyebrow="OVERVIEW"
+        title="Dashboard"
+        description="Snapshot strategi & sinyal terbaru dari engine."
+        accent="var(--cyan)"
+      />
+
+      <section className="p-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <KpiCard
+          label="STRATEGIES AKTIF"
+          value={String(strategies.length)}
+          hint={`${strategies.filter((s) => s.mode === 'live').length} live, sisanya paper`}
+          color="var(--cyan)"
+        />
+        <KpiCard
+          label="SINYAL TERBARU"
+          value={String(signals.length)}
+          hint={`${buys} BUY · ${sells} SELL · ${holds} HOLD`}
+          color="var(--violet)"
+        />
+        <KpiCard
+          label="OPEN POSITIONS"
+          value="—"
+          hint="Endpoint /trades belum ada"
+          color="var(--gold)"
+        />
+        <KpiCard
+          label="AI CONFIDENCE AVG"
+          value={signals.length > 0 ? fmtPct(avgConfidence) : '—'}
+          hint={signals.length > 0 ? `dari ${signals.length} sinyal terakhir` : 'Belum ada sinyal'}
+          color="var(--orange)"
+        />
+        <KpiCard
+          label="WIN RATE"
+          value="—"
+          hint="Minimal 30 trade closed"
+          color="var(--green)"
+        />
+      </section>
+
+      <section className="px-6 pb-6 grid gap-4 lg:grid-cols-3">
+        <div
+          className="rounded-xl border p-5 lg:col-span-2"
+          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+        >
+          <LiveSignalStream initial={signals} max={10} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <div
+          className="rounded-xl border p-5"
+          style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+        >
+          <div
+            className="text-[10px] tracking-[3px] mb-3"
+            style={{ color: 'var(--muted)' }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            STRATEGI TERDAFTAR
+          </div>
+          {strategies.length === 0 ? (
+            <div
+              className="rounded-lg border border-dashed p-6 text-center text-xs"
+              style={{ borderColor: 'var(--border)', color: 'var(--muted-2)' }}
+            >
+              Belum ada strategi. Jalankan{' '}
+              <code style={{ color: 'var(--cyan)' }}>python -m engine.seed</code>.
+            </div>
+          ) : (
+            <ul className="grid gap-2">
+              {strategies.map((s) => (
+                <li
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs"
+                  style={{ background: 'var(--card-2)' }}
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{s.name}</div>
+                    <div style={{ color: 'var(--muted-2)' }}>
+                      {s.symbol} · {s.timeframe}
+                    </div>
+                  </div>
+                  <span
+                    className="rounded px-2 py-0.5 text-[10px] tracking-[1px] font-bold"
+                    style={{
+                      color: s.mode === 'live' ? 'var(--green)' : 'var(--muted-2)',
+                      background:
+                        s.mode === 'live'
+                          ? 'color-mix(in oklab, var(--green) 12%, transparent)'
+                          : 'transparent',
+                      border:
+                        s.mode === 'live'
+                          ? '1px solid color-mix(in oklab, var(--green) 35%, transparent)'
+                          : '1px solid var(--border)',
+                    }}
+                  >
+                    {s.mode.toUpperCase()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </main>
+      </section>
     </div>
   );
 }
